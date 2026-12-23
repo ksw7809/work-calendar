@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -53,7 +51,7 @@
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 
- * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: var(--bg); }
   body {
     margin: 0; background: var(--bg); color: var(--text);
@@ -1049,7 +1047,7 @@ let state = (() => {
   return defaultState();
 })();
 
-let save = () => {
+const save = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
   catch { toast('저장에 실패했습니다 (저장 공간 또는 브라우저 제한)'); return false; }
 };
@@ -1194,87 +1192,6 @@ if (state.settings.manualLeave !== undefined && state.settings.manualLeave !== '
   state.settings.manualLeave = '';
 }
 save();
-/* Firebase 실시간 공유 & 보기 전용(?view=1) 설정 */
-const IS_VIEW_ONLY = new URLSearchParams(location.search).get('view') === '1';
-const firebaseConfig = {
-  apiKey: "AIzaSyBMw9_z3u_tlEMeq9ycENlaYEz8EWbnSdI",
-  authDomain: "work-calendar-1a77c.firebaseapp.com",
-  projectId: "work-calendar-1a77c",
-  storageBucket: "work-calendar-1a77c.firebasestorage.app",
-  messagingSenderId: "387046999106",
-  appId: "1:387046999106:web:a3ad1e5f5e9f53a6b459db",
-  measurementId: "G-YX2ZPNBXHC"
-};
-
-let db = null, docRef = null, _syncTimer = null, _fromRemote = false;
-try {
-  if (window.firebase) {
-    firebase.initializeApp(firebaseConfig);
-    db = firebase.firestore();
-    docRef = db.collection('calendars').doc('main');
-  }
-} catch {}
-
-function pushToCloud() {
-  if (IS_VIEW_ONLY || !docRef || _fromRemote) return;
-  clearTimeout(_syncTimer);
-  _syncTimer = setTimeout(() => {
-    docRef.set({ payload: JSON.stringify(state), updatedAt: Date.now() }).catch(() => {});
-  }, 400);
-}
-
-/* 기존 save 함수 덮어쓰기 (로컬 저장 + 클라우드 업로드) */
-const _localSave = save;
-save = () => {
-  const ok = _localSave();
-  if (!IS_VIEW_ONLY) pushToCloud();
-  return ok;
-};
-
-/* 실시간 수신 (보기 전용은 항상 반영, 편집용은 원격 변경 시 반영) */
-if (docRef) {
-  docRef.onSnapshot(snap => {
-    if (!snap.exists) {
-      if (!IS_VIEW_ONLY) pushToCloud();
-      return;
-    }
-    try {
-      const data = snap.data();
-      if (!data?.payload) return;
-      const remote = normalizeState(JSON.parse(data.payload));
-      if (JSON.stringify(remote) === JSON.stringify(state)) return;
-      _fromRemote = true;
-      state = remote;
-      _localSave();
-      renderCalendar();
-      if ($('view-stats').classList.contains('active')) renderStats();
-      if ($('view-pay').classList.contains('active')) { loadPayMonthFromCal(); renderPay(); }
-      _fromRemote = false;
-    } catch { _fromRemote = false; }
-  });
-}
-
-
-/* 보기 전용 모드 UI 잠금 (즉시 실행) */
-if (IS_VIEW_ONLY) {
-  document.querySelectorAll('.bnav-btn[data-view="edit"], .bnav-btn[data-view="settings"]').forEach(b => b.style.display = 'none');
-  const nav = document.querySelector('.bottom-nav');
-  if (nav) nav.style.gridTemplateColumns = 'repeat(3, 1fr)';
-  const grid = $('daysGrid');
-  if (grid) grid.style.pointerEvents = 'none';
-  const savePay = $('savePayBtn');
-  if (savePay) savePay.style.display = 'none';
-  const pill = $('teamPill');
-  if (pill) pill.textContent = getTeamBadgeLabel() + ' · 보기';
-  /* 혹시 다른 경로로 편집/설정 탭이 열리는 것까지 차단 */
-  const _origSwitch = switchView;
-  window.switchView = name => {
-    if (name === 'edit' || name === 'settings') return;
-    _origSwitch(name);
-  };
-}
-}
-  
 
 function calcLeaveUsed(period) {
   let used = 0; const list = [];
