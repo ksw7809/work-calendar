@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
+<head>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -53,7 +53,7 @@
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+ * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { background: var(--bg); }
   body {
     margin: 0; background: var(--bg); color: var(--text);
@@ -1049,7 +1049,7 @@ let state = (() => {
   return defaultState();
 })();
 
-const save = () => {
+let save = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
   catch { toast('저장에 실패했습니다 (저장 공간 또는 브라우저 제한)'); return false; }
 };
@@ -1225,7 +1225,7 @@ function pushToCloud() {
 
 /* 기존 save 함수 덮어쓰기 (로컬 저장 + 클라우드 업로드) */
 const _localSave = save;
-window.save = () => {
+save = () => {
   const ok = _localSave();
   if (!IS_VIEW_ONLY) pushToCloud();
   return ok;
