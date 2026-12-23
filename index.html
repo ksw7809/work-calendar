@@ -1254,19 +1254,25 @@ if (docRef) {
   });
 }
 
-/* 보기 전용 모드 UI 잠금 */
+
+/* 보기 전용 모드 UI 잠금 (즉시 실행) */
 if (IS_VIEW_ONLY) {
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.bnav-btn[data-view="edit"], .bnav-btn[data-view="settings"]').forEach(b => b.style.display = 'none');
-    const nav = document.querySelector('.bottom-nav');
-    if (nav) nav.style.gridTemplateColumns = 'repeat(3, 1fr)';
-    const grid = $('daysGrid');
-    if (grid) grid.style.pointerEvents = 'none';
-    const savePay = $('savePayBtn');
-    if (savePay) savePay.style.display = 'none';
-    const pill = $('teamPill');
-    if (pill) pill.textContent = getTeamBadgeLabel() + ' · 보기';
-  });
+  document.querySelectorAll('.bnav-btn[data-view="edit"], .bnav-btn[data-view="settings"]').forEach(b => b.style.display = 'none');
+  const nav = document.querySelector('.bottom-nav');
+  if (nav) nav.style.gridTemplateColumns = 'repeat(3, 1fr)';
+  const grid = $('daysGrid');
+  if (grid) grid.style.pointerEvents = 'none';
+  const savePay = $('savePayBtn');
+  if (savePay) savePay.style.display = 'none';
+  const pill = $('teamPill');
+  if (pill) pill.textContent = getTeamBadgeLabel() + ' · 보기';
+  /* 혹시 다른 경로로 편집/설정 탭이 열리는 것까지 차단 */
+  const _origSwitch = switchView;
+  window.switchView = name => {
+    if (name === 'edit' || name === 'settings') return;
+    _origSwitch(name);
+  };
+}
 }
   
 
