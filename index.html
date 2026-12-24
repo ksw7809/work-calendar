@@ -182,9 +182,13 @@
 
   .calendar.size-sm .day-cell { min-height: 78px; }
   .calendar.size-sm .shift-text { font-size: 12.5px; }
+  .calendar.size-sm .shift-text.shift-mid { font-size: 9.5px; }
+  .calendar.size-sm .shift-text.shift-long { font-size: 8.5px; }
   .calendar.size-sm .memo-bar { font-size: 8px; }
   .calendar.size-lg .day-cell { min-height: 102px; }
   .calendar.size-lg .shift-text { font-size: 15px; }
+  .calendar.size-lg .shift-text.shift-mid { font-size: 11.5px; }
+  .calendar.size-lg .shift-text.shift-long { font-size: 10px; }
   .calendar.size-lg .day-top { font-size: 11.5px; }
   .calendar.size-lg .memo-bar { font-size: 9.5px; padding: 3px 4px; }
 
@@ -1816,6 +1820,8 @@ function drawCalendarCanvas() {
   const minCellH = calSize === 'sm' ? 78 : calSize === 'lg' ? 102 : 90;
   const baseMemoFs = calSize === 'sm' ? 8 : calSize === 'lg' ? 9.5 : 8.5;
   const shiftFsBase = calSize === 'sm' ? 12.5 : calSize === 'lg' ? 15 : 13.5;
+  const shiftFsMid = calSize === 'sm' ? 9.5 : calSize === 'lg' ? 11.5 : 10.5;
+  const shiftFsLong = calSize === 'sm' ? 8.5 : calSize === 'lg' ? 10 : 9;
   const mData = getMonthMetrics(curYear, curMonth);
   const ddays = getActiveDdays();
 
@@ -1981,26 +1987,27 @@ function drawCalendarCanvas() {
       ctx.save();
       if (!it.inM) ctx.globalAlpha = 0.3;
 
-      if (it.hol) { ctx.fillStyle = C.dSoft; rRect(ctx, x + 3, y + 4, CW - 6, 20, 4); ctx.fill(); }
+      if (it.hol) { ctx.fillStyle = C.dSoft; ctx.fillRect(x, y, CW, 19); }
       const numStr = String(it.dObj.getDate());
-      ctx.font = `${it.isToday ? 800 : 600} 11px ${SANS_FONT}`;
-      const numW = Math.max(18, ctx.measureText(numStr).width + 6);
+      const numFs = calSize === 'lg' ? 10 : 9.5;
+      ctx.font = `${it.isToday ? 800 : 600} ${numFs}px ${SANS_FONT}`;
+      const numW = Math.max(14, ctx.measureText(numStr).width + 4);
       if (it.isToday) {
         ctx.fillStyle = it.hol ? C.danger : C.todayBg;
-        rRect(ctx, x + 6, y + 5, numW, 18, 4); ctx.fill();
+        rRect(ctx, x + 2, y + 2.5, numW, 14, 3.5); ctx.fill();
         ctx.fillStyle = it.hol ? '#ffffff' : C.todayInk;
       } else {
         ctx.fillStyle = (it.dow === 0 || it.hol) ? C.danger : it.dow === 6 ? C.sat : C.text;
       }
       ctx.textAlign = 'center';
-      ctx.fillText(numStr, x + 6 + numW / 2, y + 14.5);
+      ctx.fillText(numStr, x + 2 + numW / 2, y + 10);
       if (it.hol) {
-        ctx.fillStyle = C.danger; ctx.font = `700 8.5px ${SANS_FONT}`; ctx.textAlign = 'right';
-        ctx.fillText(ellipsize(ctx, it.hol, CW - 14 - numW), x + CW - 6, y + 14.5);
+        ctx.fillStyle = C.danger; ctx.font = `700 8.2px ${SANS_FONT}`; ctx.textAlign = 'right';
+        ctx.fillText(ellipsize(ctx, it.hol, CW - 4 - numW), x + CW - 2, y + 10);
       }
 
       const dc = dispColor(it.t.color), len = it.t.label.length;
-      const sFs = len >= 4 ? 9 : len >= 2 ? 10.5 : shiftFsBase;
+      const sFs = len >= 4 ? shiftFsLong : len >= 2 ? shiftFsMid : shiftFsBase;
       const sH = shape === 'circle' ? 26 : shape === 'square' ? 23 : (len >= 4 ? 13 : len >= 2 ? 15 : 19);
       const sCy = y + 33 + sH / 2;
       ctx.font = `800 ${sFs}px ${SANS_FONT}`;
