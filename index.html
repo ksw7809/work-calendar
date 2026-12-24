@@ -166,7 +166,7 @@
   .hol-name { flex: 1; min-width: 0; text-align: right; font-size: 8.5px; font-weight: 700; color: var(--danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; }
 
   .shift-wrap { margin: 9px 0 4px; position: relative; display: flex; align-items: center; justify-content: center; width: 100%; }
-  .shift-text { font-size: 14.5px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 6px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+  .shift-text { font-size: 13.5px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 6px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
   .shift-text.shift-mid { font-size: 10.5px; letter-spacing: -.04em; padding: 2px; }
   .shift-text.shift-long { font-size: 9px; letter-spacing: -.05em; padding: 2px 1px; }
   .shape-circle .shift-text, .shape-square .shift-text { min-width: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
@@ -181,10 +181,10 @@
   body.dark .memo-leave-gen { color: #fde68a; }
 
   .calendar.size-sm .day-cell { min-height: 78px; }
-  .calendar.size-sm .shift-text { font-size: 13.5px; }
+  .calendar.size-sm .shift-text { font-size: 12.5px; }
   .calendar.size-sm .memo-bar { font-size: 8px; }
   .calendar.size-lg .day-cell { min-height: 102px; }
-  .calendar.size-lg .shift-text { font-size: 16px; }
+  .calendar.size-lg .shift-text { font-size: 15px; }
   .calendar.size-lg .day-top { font-size: 11.5px; }
   .calendar.size-lg .memo-bar { font-size: 9.5px; padding: 3px 4px; }
 
@@ -1815,7 +1815,7 @@ function drawCalendarCanvas() {
   const calSize = state.settings.calSize || 'sm', shape = state.settings.shape || 'text';
   const minCellH = calSize === 'sm' ? 78 : calSize === 'lg' ? 102 : 90;
   const baseMemoFs = calSize === 'sm' ? 8 : calSize === 'lg' ? 9.5 : 8.5;
-  const shiftFsBase = calSize === 'sm' ? 13.5 : calSize === 'lg' ? 16 : 14.5;
+  const shiftFsBase = calSize === 'sm' ? 12.5 : calSize === 'lg' ? 15 : 13.5;
   const mData = getMonthMetrics(curYear, curMonth);
   const ddays = getActiveDdays();
 
