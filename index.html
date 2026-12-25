@@ -179,6 +179,11 @@
   .memo-bar { font-size: 8.5px; font-weight: 700; color: #fff; padding: 2.5px 3px; border-radius: 3.5px; line-height: 1.25; text-align: left; white-space: normal; word-break: break-all; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
   .memo-leave-gen { background: var(--warn-soft); color: #92400e; font-size: 8px; font-weight: 700; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.dark .memo-leave-gen { color: #fde68a; }
+  .memo-payday { background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 800; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .repeat-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--surface); border-radius: 10px; padding: 3px; margin-top: 9px; }
+  .repeat-btn { border: 0; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 6px 0; border-radius: 7px; cursor: pointer; transition: background .16s, color .16s, box-shadow .16s; }
+  .repeat-btn.active { background: var(--bg-elevated); color: var(--text-strong); box-shadow: 0 1px 4px rgba(25,31,40,.08); }
+  .memo-rep-tag { display: inline-block; font-size: 10px; font-weight: 800; color: var(--primary); background: var(--primary-soft); padding: 1px 5px; border-radius: 4px; margin-right: 4px; vertical-align: 1px; }
 
   .calendar.size-sm .day-cell { min-height: 78px; }
   .calendar.size-sm .shift-text { font-size: 12.5px; }
@@ -800,6 +805,11 @@
     <div id="mtab-memo" style="display:none">
       <div style="font-size:12px;color:var(--sub);margin-bottom:9px">메모 입력</div>
       <input type="text" id="newMemoText" placeholder="메모 입력 후 엔터 또는 추가" />
+      <div class="repeat-seg" id="memoRepeatSeg" role="radiogroup" aria-label="메모 반복 설정">
+        <button type="button" class="repeat-btn active" data-rep="once">1회</button>
+        <button type="button" class="repeat-btn" data-rep="monthly">매월</button>
+        <button type="button" class="repeat-btn" data-rep="yearly">매년</button>
+      </div>
       <div class="color-dots" id="colorDots">
         <div class="cdot active" data-color="#d49aa6" style="background:#d49aa6" aria-label="핑크"></div>
         <div class="cdot" data-color="#3b82f6" style="background:#3b82f6" aria-label="블루"></div>
@@ -1025,9 +1035,32 @@ function getNextPayday() {
   return { ds: fmt(fb), diff: Math.round((fb - today) / 86400000) };
 }
 
+function isPaydayDate(dObj, ds) {
+  const cfg = state.settings.payday;
+  if (cfg?.enabled === false) return false;
+  const y = dObj.getFullYear(), m = dObj.getMonth();
+  for (const offset of [-1, 0, 1]) {
+    if (fmt(getPaydayOfMonth(y, m + offset, cfg)) === ds) return true;
+  }
+  return false;
+}
+
+function getRecurringMemosForDate(dObj) {
+  const list = state.recurringMemos || [];
+  if (!list.length) return [];
+  const y = dObj.getFullYear(), m = dObj.getMonth() + 1, d = dObj.getDate();
+  const lastD = new Date(y, m, 0).getDate();
+  return list.filter(rm => {
+    const targetD = Math.min(rm.day, lastD);
+    if (rm.repeat === 'monthly') return targetD === d;
+    if (rm.repeat === 'yearly') return rm.month === m && targetD === d;
+    return false;
+  });
+}
+
 /* 3. 상태 · 검증 · 저장 */
 const defaultState = () => ({
-  team: 'A', overrides: {}, memos: {}, monthlyMemos: {}, customHolidays: {},
+  team: 'A', overrides: {}, memos: {}, recurringMemos: [], monthlyMemos: {}, customHolidays: {},
   types: DEFAULT_TYPES.map(d => ({ ...d })),
   settings: {
     leaveBasis: 'hire', hireDate: '', manualLeave: '', manualLeaveByPeriod: {}, prevUsedByPeriod: {},
@@ -1045,6 +1078,16 @@ function normalizeState(s) {
   const b = isObj(s) ? s : defaultState();
   if (!TEAMS.includes(b.team)) b.team = 'A';
   ['overrides', 'memos', 'monthlyMemos', 'customHolidays', 'settings'].forEach(k => { if (!isObj(b[k])) b[k] = {}; });
+  b.recurringMemos = (Array.isArray(b.recurringMemos) ? b.recurringMemos : [])
+    .filter(rm => isObj(rm) && typeof rm.text === 'string' && rm.text.trim() && ['monthly', 'yearly'].includes(rm.repeat))
+    .map((rm, idx) => ({
+      id: typeof rm.id === 'string' && rm.id ? rm.id : `rm_${Date.now()}_${idx}`,
+      text: rm.text.trim(),
+      color: typeof rm.color === 'string' && rm.color ? rm.color : '#d49aa6',
+      repeat: rm.repeat,
+      month: Math.min(12, Math.max(1, Number(rm.month) || 1)),
+      day: Math.min(31, Math.max(1, Number(rm.day) || 1))
+    }));
   const st = b.settings;
   if (!['hire', 'fiscal'].includes(st.leaveBasis)) st.leaveBasis = 'hire';
   if (!isObj(st.prevUsedByPeriod)) st.prevUsedByPeriod = {};
@@ -1111,6 +1154,9 @@ function validateBackup(p) {
     for (const [k, arr] of Object.entries(p.memos)) {
       if (!DATE_RE.test(k) || !Array.isArray(arr) || arr.some(m => !isObj(m) || typeof m.text !== 'string' || typeof m.color !== 'string')) throw new Error('memo item');
     }
+  }
+  if ('recurringMemos' in p) {
+    if (!Array.isArray(p.recurringMemos) || p.recurringMemos.some(rm => !isObj(rm) || typeof rm.text !== 'string' || typeof rm.color !== 'string' || !['monthly', 'yearly'].includes(rm.repeat))) throw new Error('recurringMemos');
   }
   if ('types' in p && (!Array.isArray(p.types) || p.types.some(t => !isObj(t) || typeof t.id !== 'string' || typeof t.label !== 'string' || typeof t.color !== 'string'))) throw new Error('types');
   if ('settings' in p) {
@@ -1308,7 +1354,7 @@ function getMonthMetrics(y, m) {
       if (t.cat === 'hsub_day') hsD++; if (t.cat === 'hsub_night') hsN++;
       if (t.leaveCost > 0) mLeave = round2(mLeave + t.leaveCost);
     }
-    items.push({ dObj, ds, inM, dow, base, ov, t, hol, isToday: ds === todayStr, dayMemos: state.memos[ds] || [], leaveGen: isLeaveGen(ds) });
+    items.push({ dObj, ds, inM, dow, base, ov, t, hol, isToday: ds === todayStr, dayMemos: [...(state.memos[ds] || []), ...getRecurringMemosForDate(dObj)], leaveGen: isLeaveGen(ds), isPayday: isPaydayDate(dObj, ds) });
   }
   const pS = getLeavePeriod(new Date(y, m, 1)), pE = getLeavePeriod(new Date(y, m + 1, 0));
   const split = pS.hasHire && pS.start !== pE.start;
@@ -1329,7 +1375,7 @@ let lastToday = fmt(_now), curYear = _now.getFullYear(), curMonth = _now.getMont
 let statsYear = curYear, pickerYear = curYear, payYear = curYear, payMonth = curMonth;
 let paySim = { hol: 0, day: 0, night: 0 }, payBase = { hol: 0, day: 0, night: 0 }, paySimDirty = false;
 let draftCustomCycle = [...(state.settings.customCycle || ['주','야','비','휴'])];
-let selDate = '', tempShift = '', memoColor = '#d49aa6', editIdx = -1;
+let selDate = '', tempShift = '', memoColor = '#d49aa6', memoRepeat = 'once', editTarget = null;
 let _toastTimer = null, _toastUndo = null, _ddayFocusTimer = null, _confirmFn = null, _pushedHist = false, _ignorePop = false;
 
 function toast(msg, opt = {}) {
@@ -1447,12 +1493,12 @@ function renderCalendar(slideDir = '') {
   const mData = getMonthMetrics(curYear, curMonth);
   lastToday = mData.todayStr;
 
-  grid.innerHTML = mData.items.map(({ dObj, ds, inM, dow, base, ov, t, hol, isToday, dayMemos, leaveGen }) => {
+  grid.innerHTML = mData.items.map(({ dObj, ds, inM, dow, base, ov, t, hol, isToday, dayMemos, leaveGen, isPayday }) => {
     const cls = ['day-cell', !inM && 'other', dow === 0 && 'sun', dow === 6 && 'sat', hol && 'hol', isToday && 'today'].filter(Boolean).join(' ');
     const dc = dispColor(t.color), len = t.label.length;
     const sStyle = state.settings.shape === 'text' ? `color:${dc}` : `color:${dc};background:${dispBg(t)}`;
     const sCls = len >= 4 ? ' shift-long' : len >= 2 ? ' shift-mid' : '';
-    let memos = leaveGen ? '<div class="memo-leave-gen">연차생성</div>' : '';
+    let memos = (isPayday ? '<div class="memo-payday">월급</div>' : '') + (leaveGen ? '<div class="memo-leave-gen">연차생성</div>' : '');
     dayMemos.forEach(m => { memos += `<div class="memo-bar${memoSizeCls(m.text)}" style="background:${esc(m.color)}">${esc(m.text)}</div>`; });
     return `<div class="${cls}" data-date="${ds}" data-base="${esc(base)}"><div class="day-top"><span class="day-num">${dObj.getDate()}</span>${hol ? `<span class="hol-name">${esc(hol)}</span>` : ''}</div><div class="shift-wrap"><span class="shift-text${sCls}" style="${sStyle}">${esc(t.label)}</span>${ov && ov !== base && state.settings.highlightMod ? '<span class="mod-dot"></span>' : ''}</div><div class="memo-stack">${memos}</div></div>`;
   }).join('');
@@ -1577,8 +1623,14 @@ function switchModalTab(tab) {
   $('mtab-memo').style.display = tab === 'memo' ? 'block' : 'none';
 }
 
+function setMemoRepeatUI(rep) {
+  memoRepeat = ['once', 'monthly', 'yearly'].includes(rep) ? rep : 'once';
+  $$('#memoRepeatSeg .repeat-btn').forEach(b => b.classList.toggle('active', b.dataset.rep === memoRepeat));
+}
+
 function resetMemoForm() {
-  editIdx = -1; $('newMemoText').value = '';
+  editTarget = null; $('newMemoText').value = '';
+  setMemoRepeatUI('once');
   $('addMemoBtn').textContent = '메모 추가'; $('cancelEditMemoBtn').style.display = 'none';
 }
 
@@ -1606,16 +1658,19 @@ function renderShiftChips() {
 }
 
 function renderModalMemos() {
-  const list = state.memos[selDate] || [];
+  const onceList = (state.memos[selDate] || []).map((m, i) => ({ kind: 'once', idx: i, text: m.text, color: m.color, repeat: 'once' }));
+  const recList = selDate ? getRecurringMemosForDate(parseDate(selDate)).map(rm => ({ kind: 'rec', id: rm.id, text: rm.text, color: rm.color, repeat: rm.repeat })) : [];
+  const list = [...onceList, ...recList];
+  const repBadge = r => r === 'monthly' ? '<span class="memo-rep-tag">매월</span>' : r === 'yearly' ? '<span class="memo-rep-tag">매년</span>' : '';
   $('memoListWrap').style.display = list.length ? 'block' : 'none';
-  $('memoList').innerHTML = list.map((m, i) => `
+  $('memoList').innerHTML = list.map(m => `
     <div class="memo-item" style="border-left:3.5px solid ${esc(m.color)}">
-      <div style="min-width:0;font-size:13px;font-weight:600;word-break:break-all;padding-left:2px">${esc(m.text)}</div>
-      <div class="memo-actions"><button class="btn-edit-sm" data-act="edit" data-idx="${i}">수정</button><button class="btn-danger" data-act="del" data-idx="${i}">삭제</button></div>
+      <div style="min-width:0;font-size:13px;font-weight:600;word-break:break-all;padding-left:2px">${repBadge(m.repeat)}${esc(m.text)}</div>
+      <div class="memo-actions"><button class="btn-edit-sm" data-act="edit" data-kind="${m.kind}" data-idx="${m.kind === 'once' ? m.idx : ''}" data-rid="${m.kind === 'rec' ? esc(m.id) : ''}">수정</button><button class="btn-danger" data-act="del" data-kind="${m.kind}" data-idx="${m.kind === 'once' ? m.idx : ''}" data-rid="${m.kind === 'rec' ? esc(m.id) : ''}">삭제</button></div>
     </div>`).join('');
   $('shiftMemoPreview').style.display = list.length ? 'block' : 'none';
   $('shiftMemoPreviewList').innerHTML = list.map(m =>
-    `<div class="memo-item" style="margin-bottom:5px;padding:7px 10px;border-left:3.5px solid ${esc(m.color)}"><div style="min-width:0;font-size:12.5px;font-weight:600;word-break:break-all">${esc(m.text)}</div></div>`
+    `<div class="memo-item" style="margin-bottom:5px;padding:7px 10px;border-left:3.5px solid ${esc(m.color)}"><div style="min-width:0;font-size:12.5px;font-weight:600;word-break:break-all">${repBadge(m.repeat)}${esc(m.text)}</div></div>`
   ).join('');
 }
 
@@ -1653,10 +1708,19 @@ function renderMemoSearch() {
   const q = $('memoSearchInput').value.trim().toLowerCase(), box = $('memoSearchResults');
   if (!q) { box.innerHTML = ''; return; }
   const hits = [];
-  Object.keys(state.memos).sort().reverse().forEach(ds => {
-    (state.memos[ds] || []).forEach(m => { if (m.text.toLowerCase().includes(q)) hits.push({ ds, m }); });
+  (state.recurringMemos || []).forEach(rm => {
+    if (!rm.text.toLowerCase().includes(q)) return;
+    const jumpDt = rm.repeat === 'monthly' ? safeDate(curYear, curMonth + 1, rm.day) : safeDate(curYear, rm.month, rm.day);
+    const label = rm.repeat === 'monthly' ? `매월 ${rm.day}일` : `매년 ${rm.month}월 ${rm.day}일`;
+    hits.push({ ds: fmt(jumpDt), m: rm, recLabel: label });
   });
-  box.innerHTML = hits.length ? hits.map(({ ds, m }) => {
+  Object.keys(state.memos).sort().reverse().forEach(ds => {
+    (state.memos[ds] || []).forEach(m => { if (m.text.toLowerCase().includes(q)) hits.push({ ds, m, recLabel: '' }); });
+  });
+  box.innerHTML = hits.length ? hits.map(({ ds, m, recLabel }) => {
+    if (recLabel) {
+      return `<div class="search-res-item" data-jump="${ds}"><div><span class="memo-rep-tag">${m.repeat === 'monthly' ? '매월' : '매년'}</span><strong>${esc(recLabel)}</strong></div><div style="background:${esc(m.color)};color:#fff;padding:3px 8px;border-radius:5px;font-size:11.5px;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.18)">${esc(m.text)}</div></div>`;
+    }
     const t = getType(state.overrides[ds] || baseShift(parseDate(ds), state.team));
     return `<div class="search-res-item" data-jump="${ds}"><div><strong>${ds}</strong> <span style="color:${dispColor(t.color)};font-weight:700;margin-left:3px">${esc(t.label)}</span></div><div style="background:${esc(m.color)};color:#fff;padding:3px 8px;border-radius:5px;font-size:11.5px;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.18)">${esc(m.text)}</div></div>`;
   }).join('') : '<div style="font-size:12px;color:var(--sub);margin-top:9px">검색 결과가 없습니다.</div>';
@@ -1884,7 +1948,7 @@ function drawCalendarCanvas() {
     card: tv('--card'), head: tv('--bg-elevated'), text: tv('--text'), strong: tv('--text-strong'),
     sub: tv('--sub'), line: tv('--line'), grid: tv('--grid-line'), surface: tv('--surface'),
     primary: tv('--primary'), pInk: tv('--primary-ink'), pSoft: tv('--primary-soft'),
-    accent: tv('--accent'), danger: tv('--danger'), dSoft: tv('--danger-soft'),
+    accent: tv('--accent'), aSoft: tv('--accent-soft'), danger: tv('--danger'), dSoft: tv('--danger-soft'),
     warn: tv('--warn'), wSoft: tv('--warn-soft'), sat: tv('--sat'),
     todayBg: tv('--today-bg'), todayInk: tv('--today-ink'), todayCell: tv('--today-cell-bg'),
     leaveTxt: dark ? '#fde68a' : '#92400e'
@@ -1937,6 +2001,12 @@ function drawCalendarCanvas() {
       const shiftH = shape === 'circle' ? 26 : shape === 'square' ? 23 : (sLen >= 4 ? 13 : sLen >= 2 ? 15 : 19);
       const memoStartY = 33 + shiftH + 6;
       const memoDraws = []; let stackH = 0;
+      if (it.isPayday) {
+        tmp.font = `800 8px ${SANS_FONT}`;
+        const h = 14;
+        memoDraws.push({ kind: 'payday', txt: ellipsize(tmp, '월급', memoBoxW - 6), h });
+        stackH += h + 2;
+      }
       if (it.leaveGen) {
         tmp.font = `700 8px ${SANS_FONT}`;
         const h = 14;
@@ -2103,7 +2173,11 @@ function drawCalendarCanvas() {
 
       let my = y + lay.memoStartY;
       lay.memoDraws.forEach(md => {
-        if (md.kind === 'gen') {
+        if (md.kind === 'payday') {
+          ctx.fillStyle = C.aSoft; rRect(ctx, x + 1.5, my, memoBoxW, md.h, 3.5); ctx.fill();
+          ctx.fillStyle = C.accent; ctx.font = `800 8px ${SANS_FONT}`; ctx.textAlign = 'left';
+          ctx.fillText(md.txt, x + 4.5, my + md.h / 2 + 0.5);
+        } else if (md.kind === 'gen') {
           ctx.fillStyle = C.wSoft; rRect(ctx, x + 1.5, my, memoBoxW, md.h, 3.5); ctx.fill();
           ctx.fillStyle = C.leaveTxt; ctx.font = `700 8px ${SANS_FONT}`; ctx.textAlign = 'left';
           ctx.fillText(md.txt, x + 4.5, my + md.h / 2 + 0.5);
@@ -2265,6 +2339,9 @@ $('resetShiftBtn').onclick = () => {
   toast(keep ? '본근무로 복원되었습니다 (임시공휴일 유지)' : '본근무로 복원되었습니다');
 };
 
+$('memoRepeatSeg').onclick = e => {
+  const b = e.target.closest('[data-rep]'); if (b) setMemoRepeatUI(b.dataset.rep);
+};
 $('colorDots').onclick = e => {
   const d = e.target.closest('.cdot'); if (!d) return;
   $$('.cdot').forEach(x => x.classList.remove('active')); d.classList.add('active'); memoColor = d.dataset.color;
@@ -2272,24 +2349,76 @@ $('colorDots').onclick = e => {
 $('cancelEditMemoBtn').onclick = resetMemoForm;
 $('addMemoBtn').onclick = () => {
   const txt = $('newMemoText').value.trim(); if (!txt) return;
-  const arr = (state.memos[selDate] ||= []), isEdit = editIdx >= 0 && arr[editIdx];
-  if (isEdit) arr[editIdx] = { text: txt, color: memoColor }; else arr.push({ text: txt, color: memoColor });
+  const [, sm, sd] = selDate.split('-').map(Number);
+  const isEdit = !!editTarget;
+  if (isEdit) {
+    if (editTarget.kind === 'once') {
+      const arr = state.memos[selDate] || [];
+      if (memoRepeat === 'once') {
+        if (arr[editTarget.idx]) arr[editTarget.idx] = { text: txt, color: memoColor };
+      } else {
+        arr.splice(editTarget.idx, 1); if (!arr.length) delete state.memos[selDate];
+        (state.recurringMemos ||= []).push({ id: `rm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: txt, color: memoColor, repeat: memoRepeat, month: sm, day: sd });
+      }
+    } else {
+      const rArr = (state.recurringMemos ||= []), rIdx = rArr.findIndex(x => x.id === editTarget.id);
+      if (memoRepeat === 'once') {
+        if (rIdx >= 0) rArr.splice(rIdx, 1);
+        (state.memos[selDate] ||= []).push({ text: txt, color: memoColor });
+      } else if (rIdx >= 0) {
+        rArr[rIdx] = { ...rArr[rIdx], text: txt, color: memoColor, repeat: memoRepeat, month: sm, day: sd };
+      }
+    }
+  } else {
+    if (memoRepeat === 'once') {
+      (state.memos[selDate] ||= []).push({ text: txt, color: memoColor });
+    } else {
+      (state.recurringMemos ||= []).push({ id: `rm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: txt, color: memoColor, repeat: memoRepeat, month: sm, day: sd });
+    }
+  }
+  const repLabel = memoRepeat === 'monthly' ? '매월 반복 ' : memoRepeat === 'yearly' ? '매년 반복 ' : '';
   resetMemoForm(); save(); renderModalMemos(); renderCalendar();
-  toast(isEdit ? '메모가 수정되었습니다' : '메모가 추가되었습니다');
+  toast(isEdit ? '메모가 수정되었습니다' : `${repLabel}메모가 추가되었습니다`);
 };
 bindEnter($('newMemoText'), () => $('addMemoBtn').click());
 $('memoList').onclick = e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
+  const kind = b.dataset.kind;
+  if (kind === 'rec') {
+    const rid = b.dataset.rid, rArr = state.recurringMemos || [], rIdx = rArr.findIndex(x => x.id === rid);
+    if (rIdx < 0) return;
+    if (b.dataset.act === 'edit') {
+      const m = rArr[rIdx]; editTarget = { kind: 'rec', id: m.id };
+      $('newMemoText').value = m.text; memoColor = m.color; setMemoRepeatUI(m.repeat);
+      $$('.cdot').forEach(x => x.classList.toggle('active', x.dataset.color.toLowerCase() === m.color.toLowerCase()));
+      $('addMemoBtn').textContent = '수정 저장'; $('cancelEditMemoBtn').style.display = 'block'; $('newMemoText').focus();
+      return;
+    }
+    const target = selDate, removed = { ...rArr[rIdx] };
+    rArr.splice(rIdx, 1);
+    if (editTarget?.kind === 'rec' && editTarget.id === rid) resetMemoForm();
+    save(); renderModalMemos(); renderCalendar();
+    toast('반복 메모가 삭제되었습니다', {
+      duration: 4200, undoLabel: '실행취소',
+      onUndo: () => {
+        const a = (state.recurringMemos ||= []); a.splice(Math.min(rIdx, a.length), 0, removed);
+        save(); renderCalendar();
+        if ($('dateModal').classList.contains('open') && selDate === target) renderModalMemos();
+        toast('반복 메모가 복원되었습니다');
+      }
+    });
+    return;
+  }
   const i = +b.dataset.idx, list = state.memos[selDate]; if (!list || !list[i]) return;
   if (b.dataset.act === 'edit') {
-    const m = list[i]; editIdx = i; $('newMemoText').value = m.text; memoColor = m.color;
+    const m = list[i]; editTarget = { kind: 'once', idx: i }; $('newMemoText').value = m.text; memoColor = m.color; setMemoRepeatUI('once');
     $$('.cdot').forEach(x => x.classList.toggle('active', x.dataset.color.toLowerCase() === m.color.toLowerCase()));
     $('addMemoBtn').textContent = '수정 저장'; $('cancelEditMemoBtn').style.display = 'block'; $('newMemoText').focus();
     return;
   }
   const target = selDate, removed = { ...list[i] };
   list.splice(i, 1); if (!list.length) delete state.memos[target];
-  if (editIdx === i) resetMemoForm();
+  if (editTarget?.kind === 'once' && editTarget.idx === i) resetMemoForm();
   save(); renderModalMemos(); renderCalendar();
   toast('메모가 삭제되었습니다', {
     duration: 4200, undoLabel: '실행취소',
