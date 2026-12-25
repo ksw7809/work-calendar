@@ -650,14 +650,11 @@
   <div id="view-settings" class="view">
     <div class="page-header serif">환경설정</div>
     <div class="card">
-      <div class="card-title"><span>D-Day 설정</span><span style="font-size:11px;font-weight:600;color:var(--sub)">최대 2개 · 개별 저장</span></div>
+      <div class="card-title"><span>D-Day 설정</span><span style="font-size:11px;font-weight:600;color:var(--sub)">최대 2개 + 월급날</span></div>
       <div class="dday-slot">
         <div class="dday-slot-head">
           <span style="display:inline-flex;align-items:center;gap:5px"><i class="sum-dot" style="background:var(--primary)"></i>1번 D-Day (파랑)</span>
-          <div style="display:flex;gap:5px">
-            <button type="button" class="btn-edit-sm" data-save-dday="0">저장</button>
-            <button type="button" class="btn-danger" data-clear-dday="0">비우기</button>
-          </div>
+          <button type="button" class="btn-danger" data-clear-dday="0">비우기</button>
         </div>
         <div class="dday-inputs">
           <input type="text" id="ddayLabel0" maxlength="12" placeholder="이름 (최대 6자 권장)" />
@@ -667,16 +664,28 @@
       <div class="dday-slot">
         <div class="dday-slot-head">
           <span style="display:inline-flex;align-items:center;gap:5px"><i class="sum-dot" style="background:var(--danger)"></i>2번 D-Day (빨강)</span>
-          <div style="display:flex;gap:5px">
-            <button type="button" class="btn-edit-sm" data-save-dday="1">저장</button>
-            <button type="button" class="btn-danger" data-clear-dday="1">비우기</button>
-          </div>
+          <button type="button" class="btn-danger" data-clear-dday="1">비우기</button>
         </div>
         <div class="dday-inputs">
           <input type="text" id="ddayLabel1" maxlength="12" placeholder="이름 (최대 6자 권장)" />
           <div class="date-select-row cols-3"><select id="ddayYear1"></select><select id="ddayMonth1"></select><select id="ddayDay1"></select></div>
         </div>
       </div>
+      <div class="dday-slot">
+        <div class="dday-slot-head">
+          <span style="display:inline-flex;align-items:center;gap:5px"><i class="sum-dot" style="background:var(--accent)"></i>월급날 D-Day (초록)</span>
+          <label class="toggle-switch"><input type="checkbox" id="paydayEnabledCheck" /><span class="toggle-track"></span></label>
+        </div>
+        <div id="paydayOptionsRow" style="display:grid;grid-template-columns:1fr 1.35fr;gap:6px;transition:opacity .15s">
+          <select id="paydayDaySelect"></select>
+          <select id="paydayRuleSelect">
+            <option value="prev">주말·공휴일 시 직전 평일</option>
+            <option value="none">주말·공휴일 그대로</option>
+            <option value="next">주말·공휴일 시 다음 평일</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="saveAllDdayBtn" style="margin-top:10px;padding:10px">D-Day 설정 저장</button>
     </div>
     <div class="card">
       <div class="card-title">연차 기준 설정</div>
@@ -993,10 +1002,14 @@ function calcDday(dateStr) {
   return diff > 0 ? { text: `D-${diff}`, cls: 'is-up' } : { text: `D+${Math.abs(diff)}`, cls: 'is-past' };
 }
 
-function getPaydayOfMonth(y, m) {
-  const d = new Date(y, m, 10);
-  while (d.getDay() === 0 || d.getDay() === 6 || getHol(fmt(d))) {
-    d.setDate(d.getDate() - 1);
+function getPaydayOfMonth(y, m, cfg = state.settings.payday) {
+  const targetDay = Math.min(Math.max(1, Number(cfg?.day) || 10), new Date(y, m + 1, 0).getDate());
+  const d = new Date(y, m, targetDay);
+  const rule = cfg?.rule || 'prev';
+  if (rule === 'prev') {
+    while (d.getDay() === 0 || d.getDay() === 6 || getHol(fmt(d))) d.setDate(d.getDate() - 1);
+  } else if (rule === 'next') {
+    while (d.getDay() === 0 || d.getDay() === 6 || getHol(fmt(d))) d.setDate(d.getDate() + 1);
   }
   return d;
 }
@@ -1004,9 +1017,12 @@ function getPaydayOfMonth(y, m) {
 function getNextPayday() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let target = getPaydayOfMonth(today.getFullYear(), today.getMonth());
-  if (today > target) target = getPaydayOfMonth(today.getFullYear(), today.getMonth() + 1);
-  return { ds: fmt(target), diff: Math.round((target - today) / 86400000) };
+  for (const offset of [-1, 0, 1, 2]) {
+    const target = getPaydayOfMonth(today.getFullYear(), today.getMonth() + offset);
+    if (target >= today) return { ds: fmt(target), diff: Math.round((target - today) / 86400000) };
+  }
+  const fb = getPaydayOfMonth(today.getFullYear(), today.getMonth() + 1);
+  return { ds: fmt(fb), diff: Math.round((fb - today) / 86400000) };
 }
 
 /* 3. 상태 · 검증 · 저장 */
@@ -1016,6 +1032,7 @@ const defaultState = () => ({
   settings: {
     leaveBasis: 'hire', hireDate: '', manualLeave: '', manualLeaveByPeriod: {}, prevUsedByPeriod: {},
     ddays: [{ label: '', date: '' }, { label: '', date: '' }],
+    payday: { enabled: true, day: 10, rule: 'prev' },
     nightBasePay: 0, nightBaseHours: 50,
     theme: 'light', calSize: 'sm', shape: 'text', highlightMod: true, lastBackup: '',
     paletteVersion: PALETTE_VER, patternPreset: '4t2s', patternBaseDate: '2026-12-22',
@@ -1039,6 +1056,13 @@ function normalizeState(s) {
     const date = typeof it.date === 'string' && DATE_RE.test(it.date) ? it.date : '';
     return { label, date };
   });
+  const rawP = isObj(st.payday) ? st.payday : {};
+  const pDay = Number(rawP.day);
+  st.payday = {
+    enabled: typeof rawP.enabled === 'boolean' ? rawP.enabled : true,
+    day: Number.isInteger(pDay) && pDay >= 1 && pDay <= 31 ? pDay : 10,
+    rule: ['prev', 'none', 'next'].includes(rawP.rule) ? rawP.rule : 'prev'
+  };
   st.nightBasePay = Math.max(0, Math.round(Number(st.nightBasePay) || 0));
   const nh = Number(st.nightBaseHours);
   st.nightBaseHours = Number.isFinite(nh) && nh > 0 ? nh : 50;
@@ -1092,6 +1116,7 @@ function validateBackup(p) {
   if ('settings' in p) {
     if (!isObj(p.settings)) throw new Error('settings');
     if ('ddays' in p.settings && (!Array.isArray(p.settings.ddays) || p.settings.ddays.some(d => !isObj(d) || (d.label !== undefined && typeof d.label !== 'string') || (d.date !== undefined && typeof d.date !== 'string')))) throw new Error('ddays');
+    if ('payday' in p.settings && !isObj(p.settings.payday)) throw new Error('payday');
     if ('customCycle' in p.settings && (!Array.isArray(p.settings.customCycle) || p.settings.customCycle.some(x => typeof x !== 'string'))) throw new Error('customCycle');
   }
   return normalizeState(p);
@@ -1400,11 +1425,16 @@ function renderDdays() {
 function renderCalendar(slideDir = '') {
   applyTheme();
   renderDdays();
-  const pd = getNextPayday(), pdBtn = $('paydayBtn');
+  const pdBtn = $('paydayBtn');
   if (pdBtn) {
-    pdBtn.textContent = pd.diff === 0 ? '월급날!' : `월급 D-${pd.diff}`;
-    pdBtn.dataset.date = pd.ds;
-    pdBtn.classList.toggle('is-today', pd.diff === 0);
+    const pdOn = state.settings.payday?.enabled !== false;
+    pdBtn.style.display = pdOn ? '' : 'none';
+    if (pdOn) {
+      const pd = getNextPayday();
+      pdBtn.textContent = pd.diff === 0 ? '월급날!' : `월급 D-${pd.diff}`;
+      pdBtn.dataset.date = pd.ds;
+      pdBtn.classList.toggle('is-today', pd.diff === 0);
+    }
   }
   $('monthTitle').textContent = `${curYear}. ${String(curMonth + 1).padStart(2, '0')}`;
   $('teamPill').textContent = getTeamBadgeLabel();
@@ -1755,6 +1785,15 @@ function renderDdayInputs() {
     $('ddayLabel' + i).value = d.label || '';
     setDateSelectValues(ySel, mSel, dSel, d.date);
   });
+  const pdSel = $('paydayDaySelect');
+  if (pdSel && !pdSel.options.length) {
+    pdSel.innerHTML = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">매월 ${i + 1}일</option>`).join('');
+  }
+  const pd = state.settings.payday || { enabled: true, day: 10, rule: 'prev' };
+  $('paydayEnabledCheck').checked = pd.enabled !== false;
+  pdSel.value = String(pd.day || 10);
+  $('paydayRuleSelect').value = pd.rule || 'prev';
+  $('paydayOptionsRow').style.opacity = pd.enabled !== false ? '1' : '.48';
 }
 
 function renderCustomPatternBuilder() {
@@ -2316,29 +2355,40 @@ $('monthlyStatsList').onclick = e => {
   curYear = statsYear; curMonth = +row.dataset.m; switchView('calendar');
 };
 
-/* D-Day 개별 저장 · 비우기 · 년/월 변경 연동 */
-function saveDdaySlot(i) {
-  const label = $('ddayLabel' + i).value.trim();
-  const y = $('ddayYear' + i).value, m = $('ddayMonth' + i).value, d = $('ddayDay' + i).value;
-  const anyDate = !!(y || m || d), fullDate = !!(y && m && d);
-  if (anyDate && !fullDate) return toast(`${i + 1}번 D-Day의 년, 월, 일을 모두 선택해 주세요`);
-  if (fullDate && !isValidDate(y, m, d)) return toast(`${i + 1}번 D-Day 날짜가 유효하지 않습니다`);
-  if ((label && !fullDate) || (!label && fullDate)) return toast(`${i + 1}번 D-Day의 이름과 날짜를 모두 입력해 주세요`);
-  state.settings.ddays[i] = { label, date: fullDate ? `${y}-${m}-${d}` : '' };
+/* D-Day · 월급날 통합 저장 · 비우기 · 년/월 변경 연동 */
+function saveAllDdays() {
+  const nextDdays = [];
+  for (const i of [0, 1]) {
+    const label = $('ddayLabel' + i).value.trim();
+    const y = $('ddayYear' + i).value, m = $('ddayMonth' + i).value, d = $('ddayDay' + i).value;
+    const anyDate = !!(y || m || d), fullDate = !!(y && m && d);
+    if (anyDate && !fullDate) return toast(`${i + 1}번 D-Day의 년, 월, 일을 모두 선택해 주세요`);
+    if (fullDate && !isValidDate(y, m, d)) return toast(`${i + 1}번 D-Day 날짜가 유효하지 않습니다`);
+    if ((label && !fullDate) || (!label && fullDate)) return toast(`${i + 1}번 D-Day의 이름과 날짜를 모두 입력해 주세요`);
+    nextDdays.push({ label, date: fullDate ? `${y}-${m}-${d}` : '' });
+  }
+  const pdEnabled = $('paydayEnabledCheck').checked;
+  const pdDay = Math.min(31, Math.max(1, Number($('paydayDaySelect').value) || 10));
+  const pdRule = ['prev', 'none', 'next'].includes($('paydayRuleSelect').value) ? $('paydayRuleSelect').value : 'prev';
+  state.settings.ddays = nextDdays;
+  state.settings.payday = { enabled: pdEnabled, day: pdDay, rule: pdRule };
   save(); renderCalendar();
-  toast(label ? `${i + 1}번 D-Day가 저장되었습니다` : `${i + 1}번 D-Day가 비워졌습니다`);
+  toast('D-Day 및 월급날 설정이 저장되었습니다');
 }
+
+$('saveAllDdayBtn').onclick = saveAllDdays;
+$('paydayEnabledCheck').onchange = e => {
+  $('paydayOptionsRow').style.opacity = e.target.checked ? '1' : '.48';
+};
 
 [0, 1].forEach(i => {
   const syncDay = () => updateDayOptions($('ddayYear' + i), $('ddayMonth' + i), $('ddayDay' + i), '', true);
   $('ddayYear' + i).onchange = syncDay;
   $('ddayMonth' + i).onchange = syncDay;
-  bindEnter($('ddayLabel' + i), () => saveDdaySlot(i));
+  bindEnter($('ddayLabel' + i), saveAllDdays);
 });
 
 $('view-settings').addEventListener('click', e => {
-  const sav = e.target.closest('[data-save-dday]');
-  if (sav) { saveDdaySlot(+sav.dataset.saveDday); return; }
   const clr = e.target.closest('[data-clear-dday]');
   if (clr) {
     const i = +clr.dataset.clearDday;
