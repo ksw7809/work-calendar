@@ -176,10 +176,10 @@
 
   /* 메모 */
   .memo-stack { width: calc(100% + 3px); margin: 2px -1.5px 0; display: flex; flex-direction: column; gap: 2px; }
-  .memo-bar { font-size: 8.5px; font-weight: 700; color: #fff; padding: 2.5px 3px; border-radius: 3.5px; line-height: 1.25; text-align: left; white-space: normal; word-break: break-all; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
-  .memo-leave-gen { background: var(--warn-soft); color: #92400e; font-size: 8px; font-weight: 700; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-bar { font-size: 7.5px; font-weight: 700; color: #fff; padding: 2.5px 3px; border-radius: 3.5px; line-height: 1.25; text-align: left; white-space: normal; word-break: break-all; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
+  .memo-leave-gen { background: var(--warn-soft); color: #92400e; font-size: 7px; font-weight: 700; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.dark .memo-leave-gen { color: #fde68a; }
-  .memo-payday { background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 800; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .memo-payday { background: var(--accent-soft); color: var(--accent); font-size: 7px; font-weight: 800; padding: 2px 3px; border-radius: 3.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .repeat-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--surface); border-radius: 10px; padding: 3px; margin-top: 9px; }
   .repeat-btn { border: 0; background: transparent; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 700; padding: 6px 0; border-radius: 7px; cursor: pointer; transition: background .16s, color .16s, box-shadow .16s; }
   .repeat-btn.active { background: var(--bg-elevated); color: var(--text-strong); box-shadow: 0 1px 4px rgba(25,31,40,.08); }
@@ -189,19 +189,19 @@
   .calendar.size-sm .shift-text { font-size: 12.5px; }
   .calendar.size-sm .shift-text.shift-mid { font-size: 9.5px; }
   .calendar.size-sm .shift-text.shift-long { font-size: 8.5px; }
-  .calendar.size-sm .memo-bar { font-size: 8px; }
+  .calendar.size-sm .memo-bar { font-size: 7px; }
   .calendar.size-lg .day-cell { min-height: 102px; }
   .calendar.size-lg .shift-text { font-size: 15px; }
   .calendar.size-lg .shift-text.shift-mid { font-size: 11.5px; }
   .calendar.size-lg .shift-text.shift-long { font-size: 10px; }
   .calendar.size-lg .day-top { font-size: 11.5px; }
-  .calendar.size-lg .memo-bar { font-size: 9.5px; padding: 3px 4px; }
+  .calendar.size-lg .memo-bar { font-size: 8.5px; padding: 3px 4px; }
 
   .calendar .memo-bar.memo-5, .calendar .memo-bar.memo-6, .calendar .memo-bar.memo-7 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2.5px 1px 2.5px 2px; }
-  .calendar .memo-bar.memo-5 { font-size: clamp(7.6px, 2.15vw, 8.5px); letter-spacing: -.04em; }
-  .calendar .memo-bar.memo-6 { font-size: clamp(7.1px, 2.0vw, 8.2px); font-weight: 600; letter-spacing: -.055em; }
-  .calendar .memo-bar.memo-7 { font-size: clamp(6.6px, 1.88vw, 8px); font-weight: 600; letter-spacing: -.07em; }
-  .calendar .memo-bar.memo-long { font-size: clamp(6.6px, 1.88vw, 8px); font-weight: 600; letter-spacing: -.05em; padding: 2.5px 1px 2.5px 2px; white-space: normal; word-break: break-all; }
+  .calendar .memo-bar.memo-5 { font-size: clamp(6.6px, 1.9vw, 7.5px); letter-spacing: -.04em; }
+  .calendar .memo-bar.memo-6 { font-size: clamp(6.1px, 1.75vw, 7.2px); font-weight: 600; letter-spacing: -.055em; }
+  .calendar .memo-bar.memo-7 { font-size: clamp(5.6px, 1.63vw, 7px); font-weight: 600; letter-spacing: -.07em; }
+  .calendar .memo-bar.memo-long { font-size: clamp(5.6px, 1.63vw, 7px); font-weight: 600; letter-spacing: -.05em; padding: 2.5px 1px 2.5px 2px; white-space: normal; word-break: break-all; }
 
   /* 서브 화면 · 카드 · 통계 */
   #view-edit, #view-pay, #view-stats, #view-settings { padding-top: calc(10px + env(safe-area-inset-top)); }
@@ -1956,7 +1956,7 @@ function drawCalendarCanvas() {
   const W = 480, PAD = 14, CW = W / 7, SCALE = 2;
   const calSize = state.settings.calSize || 'sm', shape = state.settings.shape || 'text';
   const minCellH = calSize === 'sm' ? 78 : calSize === 'lg' ? 102 : 90;
-  const baseMemoFs = calSize === 'sm' ? 8 : calSize === 'lg' ? 9.5 : 8.5;
+  const baseMemoFs = calSize === 'sm' ? 7 : calSize === 'lg' ? 8.5 : 7.5;
   const shiftFsBase = calSize === 'sm' ? 12.5 : calSize === 'lg' ? 15 : 13.5;
   const shiftFsMid = calSize === 'sm' ? 9.5 : calSize === 'lg' ? 11.5 : 10.5;
   const shiftFsLong = calSize === 'sm' ? 8.5 : calSize === 'lg' ? 10 : 9;
@@ -2002,24 +2002,24 @@ function drawCalendarCanvas() {
       const memoStartY = 33 + shiftH + 6;
       const memoDraws = []; let stackH = 0;
       if (it.isPayday) {
-        tmp.font = `800 8px ${SANS_FONT}`;
-        const h = 14;
+        tmp.font = `800 7px ${SANS_FONT}`;
+        const h = 13;
         memoDraws.push({ kind: 'payday', txt: ellipsize(tmp, '월급', memoBoxW - 6), h });
         stackH += h + 2;
       }
       if (it.leaveGen) {
-        tmp.font = `700 8px ${SANS_FONT}`;
-        const h = 14;
+        tmp.font = `700 7px ${SANS_FONT}`;
+        const h = 13;
         memoDraws.push({ kind: 'gen', txt: ellipsize(tmp, '연차생성', memoBoxW - 6), h });
         stackH += h + 2;
       }
       it.dayMemos.forEach(m => {
         const cls = memoSizeCls(m.text).trim();
         let fs = baseMemoFs, fw = 700, padL = 3, padR = 3, wrap = true;
-        if (cls === 'memo-5') { fs = 8.4; wrap = false; padL = 2; padR = 1; }
-        else if (cls === 'memo-6') { fs = 8; fw = 600; wrap = false; padL = 2; padR = 1; }
-        else if (cls === 'memo-7') { fs = 7.4; fw = 600; wrap = false; padL = 2; padR = 1; }
-        else if (cls === 'memo-long') { fs = 7.4; fw = 600; wrap = true; padL = 2; padR = 1; }
+        if (cls === 'memo-5') { fs = 7.4; wrap = false; padL = 2; padR = 1; }
+        else if (cls === 'memo-6') { fs = 7; fw = 600; wrap = false; padL = 2; padR = 1; }
+        else if (cls === 'memo-7') { fs = 6.4; fw = 600; wrap = false; padL = 2; padR = 1; }
+        else if (cls === 'memo-long') { fs = 6.4; fw = 600; wrap = true; padL = 2; padR = 1; }
         else if (calSize === 'lg') { padL = 4; padR = 4; }
         tmp.font = `${fw} ${fs}px ${SANS_FONT}`;
         const innerW = memoBoxW - padL - padR;
@@ -2175,11 +2175,11 @@ function drawCalendarCanvas() {
       lay.memoDraws.forEach(md => {
         if (md.kind === 'payday') {
           ctx.fillStyle = C.aSoft; rRect(ctx, x + 1.5, my, memoBoxW, md.h, 3.5); ctx.fill();
-          ctx.fillStyle = C.accent; ctx.font = `800 8px ${SANS_FONT}`; ctx.textAlign = 'left';
+          ctx.fillStyle = C.accent; ctx.font = `800 7px ${SANS_FONT}`; ctx.textAlign = 'left';
           ctx.fillText(md.txt, x + 4.5, my + md.h / 2 + 0.5);
         } else if (md.kind === 'gen') {
           ctx.fillStyle = C.wSoft; rRect(ctx, x + 1.5, my, memoBoxW, md.h, 3.5); ctx.fill();
-          ctx.fillStyle = C.leaveTxt; ctx.font = `700 8px ${SANS_FONT}`; ctx.textAlign = 'left';
+          ctx.fillStyle = C.leaveTxt; ctx.font = `700 7px ${SANS_FONT}`; ctx.textAlign = 'left';
           ctx.fillText(md.txt, x + 4.5, my + md.h / 2 + 0.5);
         } else {
           ctx.fillStyle = md.color; rRect(ctx, x + 1.5, my, memoBoxW, md.h, 3.5); ctx.fill();
