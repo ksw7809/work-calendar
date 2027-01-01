@@ -2658,12 +2658,17 @@ $('calendarBox').addEventListener('touchend', e => {
   if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) goMonth(dx < 0 ? 1 : -1);
 }, { passive: true });
 
-const checkRollover = () => {
-  const now = fmt(new Date());
-  if (now !== lastToday) { lastToday = now; renderCalendar(); if ($('view-settings').classList.contains('active')) renderLeaveSettings(); }
+const checkRollover = (force = false) => {
+  const t = new Date(), now = fmt(t), changed = now !== lastToday;
+  if (changed || force) {
+    lastToday = now;
+    curYear = t.getFullYear(); curMonth = t.getMonth();
+    renderCalendar();
+    if (changed && $('view-settings').classList.contains('active')) renderLeaveSettings();
+  }
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRollover(); });
-window.addEventListener('focus', checkRollover);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRollover(true); });
+window.addEventListener('focus', () => checkRollover());
 window.addEventListener('resize', syncHeader);
 if (document.fonts?.ready) document.fonts.ready.then(syncHeader);
 
